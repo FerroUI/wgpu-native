@@ -470,7 +470,7 @@ unsafe fn map_native_display_handle(
 pub(crate) unsafe fn map_device_descriptor<'a>(
     des: &native::WGPUDeviceDescriptor,
     base_limits: wgt::Limits,
-    _extras: Option<&native::WGPUDeviceExtras>,
+    extras: Option<&native::WGPUDeviceExtras>,
 ) -> (
     wgt::DeviceDescriptor<wgc::Label<'a>>,
     Option<UncapturedErrorCallback>,
@@ -491,8 +491,18 @@ pub(crate) unsafe fn map_device_descriptor<'a>(
                 },
                 None => base_limits,
             },
-            // TODO(wgpu.h)
-            memory_hints: Default::default(),
+            memory_hints: match extras {
+                Some(extras) => match extras.memoryHints {
+                    native::WGPUMemoryHints_MemoryUsage => wgt::MemoryHints::MemoryUsage,
+                    native::WGPUMemoryHints_Manual => wgt::MemoryHints::Manual {
+                        suballocated_device_memory_block_size: extras
+                            .suballocatedDeviceMemoryBlockSizeStart
+                            ..extras.suballocatedDeviceMemoryBlockSizeEnd,
+                    },
+                    _ => wgt::MemoryHints::Performance,
+                },
+                None => Default::default(),
+            },
             trace: Default::default(),
             experimental_features: wgt::ExperimentalFeatures::disabled(),
         },
@@ -1574,7 +1584,7 @@ pub fn map_bind_group_entry<'a>(
                     buffer: buffer.id,
                     offset: entry.offset,
                     size: match entry.size {
-                        0 => panic!("invalid size"),
+                        0 => panic!("buffer supplied to bind group must have size greater than 0"),
                         WGPU_WHOLE_SIZE => None,
                         _ => Some(entry.size),
                     },
@@ -1869,6 +1879,7 @@ pub unsafe fn map_surface(
     _metal: Option<&native::WGPUSurfaceSourceMetalLayer>,
     android: Option<&native::WGPUSurfaceSourceAndroidNativeWindow>,
     _swap_chain_panel: Option<&native::WGPUSurfaceSourceSwapChainPanel>,
+    ohos: Option<&native::WGPUSurfaceSourceOhosNativeWindow>,
 ) -> CreateSurfaceParams {
     if let Some(win) = win {
         let display_handle = raw_window_handle::WindowsDisplayHandle::new();
@@ -1930,6 +1941,17 @@ pub unsafe fn map_surface(
         return CreateSurfaceParams::Raw((
             raw_window_handle::RawDisplayHandle::Android(display_handle),
             raw_window_handle::RawWindowHandle::AndroidNdk(window_handle),
+        ));
+    }
+
+    if let Some(ohos) = ohos {
+        let display_handle = raw_window_handle::OhosDisplayHandle::new();
+        let window_handle =
+            raw_window_handle::OhosNdkWindowHandle::new(NonNull::new_unchecked(ohos.window));
+
+        return CreateSurfaceParams::Raw((
+            raw_window_handle::RawDisplayHandle::Ohos(display_handle),
+            raw_window_handle::RawWindowHandle::OhosNdk(window_handle),
         ));
     }
 

@@ -31,6 +31,9 @@ use wgc::{
 use crate::conv::map_primitive_state;
 
 pub mod conv;
+pub mod futures;
+mod interop;
+mod procs;
 pub mod logging;
 pub mod unimplemented;
 pub mod utils;
@@ -87,6 +90,8 @@ impl Drop for WGPUBindGroupLayoutImpl {
 struct BufferData {
     usage: native::WGPUBufferUsage,
     size: u64,
+    /// The `WGPUBufferMapState` of the buffer (`wgpuBufferGetMapState`).
+    map_state: Arc<std::sync::atomic::AtomicU32>,
 }
 pub struct WGPUBufferImpl {
     context: Arc<Context>,
@@ -395,7 +400,6 @@ impl Drop for WGPUTextureViewImpl {
     }
 }
 
-const NULL_FUTURE: native::WGPUFuture = native::WGPUFuture { id: 0 };
 const EMPTY_STRING: native::WGPUStringView = native::WGPUStringView {
     length: 0,
     data: std::ptr::null(),
@@ -652,7 +656,8 @@ pub unsafe extern "C" fn wgpuCreateInstance(
         Some(descriptor) => {
             // Timed WaitAny is expressed ONLY via instance limits now
             if !descriptor.requiredLimits.is_null()
-                && (*descriptor.requiredLimits).timedWaitAnyMaxCount > 0
+                && (*descriptor.requiredLimits).timedWaitAnyMaxCount
+                    > futures::TIMED_WAIT_ANY_MAX_COUNT
             {
                 panic!("Unsupported timed WaitAny features specified");
             }
@@ -676,8 +681,8 @@ pub unsafe extern "C" fn wgpuGetInstanceLimits(
 ) -> native::WGPUStatus {
     let limits = limits.expect("invalid return pointer \"limits\"");
 
-    // Timed WaitAny is expressed only via limits; unsupported => max count = 0
-    limits.timedWaitAnyMaxCount = 0;
+    // Timed WaitAny is expressed only via limits.
+    limits.timedWaitAnyMaxCount = futures::TIMED_WAIT_ANY_MAX_COUNT;
 
     native::WGPUStatus_Success
 }
@@ -898,7 +903,7 @@ pub unsafe extern "C" fn wgpuAdapterRequestDevice(
         }
     };
 
-    NULL_FUTURE
+    futures::completed()
 }
 
 #[no_mangle]
@@ -950,6 +955,8 @@ pub unsafe extern "C" fn wgpuBufferDestroy(buffer: native::WGPUBuffer) {
     };
     // Per spec, no error to report. Even calling destroy multiple times is valid.
     context.buffer_destroy(buffer_id);
+    let buffer = buffer.as_ref().expect("invalid buffer");
+    buffer.data.map_state.store(native::WGPUBufferMapState_Unmapped, atomic::Ordering::Release);
 }
 
 #[no_mangle]
@@ -1024,12 +1031,14 @@ pub unsafe extern "C" fn wgpuBufferMapAsync(
     size: usize,
     callback_info: native::WGPUBufferMapCallbackInfo,
 ) -> native::WGPUFuture {
-    let (buffer_id, context, error_sink) = {
+    let (buffer_id, context, error_sink, map_state) = {
         let buffer = buffer.as_ref().expect("invalid buffer");
-        (buffer.id, &buffer.context, &buffer.error_sink)
+        (buffer.id, &buffer.context, &buffer.error_sink, buffer.data.map_state.clone())
     };
     let callback = callback_info.callback.expect("invalid callback");
     let userdata = new_userdata!(callback_info);
+    let future = futures::begin(callback_info.mode);
+    let previous_state = map_state.swap(native::WGPUBufferMapState_Pending, atomic::Ordering::AcqRel);
 
     let operation = wgc::resource::BufferMapOperation {
         host: match mode as native::WGPUMapMode {
@@ -1051,12 +1060,25 @@ pub unsafe extern "C" fn wgpuBufferMapAsync(
                     (code, format_error(&cause))
                 }
             };
+            map_state.store(
+                if status == native::WGPUMapAsyncStatus_Success {
+                    native::WGPUBufferMapState_Mapped
+                } else {
+                    previous_state
+                },
+                atomic::Ordering::Release,
+            );
 
-            callback(
-                status,
-                str_into_string_view(&message),
-                userdata.get_1(),
-                userdata.get_2(),
+            futures::complete(
+                future,
+                Box::new(move || {
+                    callback(
+                        status,
+                        str_into_string_view(&message),
+                        userdata.get_1(),
+                        userdata.get_2(),
+                    );
+                }),
             );
         })),
     };
@@ -1073,8 +1095,7 @@ pub unsafe extern "C" fn wgpuBufferMapAsync(
         handle_error(error_sink, cause, None, "wgpuBufferMapAsync");
     };
 
-    // TODO: Properly handle futures.
-    NULL_FUTURE
+    future
 }
 
 #[no_mangle]
@@ -1087,6 +1108,14 @@ pub unsafe extern "C" fn wgpuBufferUnmap(buffer: native::WGPUBuffer) {
     if let Err(cause) = context.buffer_unmap(buffer_id) {
         handle_error(error_sink, cause, None, "wgpuBufferUnmap");
     }
+    let buffer = buffer.as_ref().expect("invalid buffer");
+    buffer.data.map_state.store(native::WGPUBufferMapState_Unmapped, atomic::Ordering::Release);
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wgpuBufferGetMapState(buffer: native::WGPUBuffer) -> native::WGPUBufferMapState {
+    let buffer = buffer.as_ref().expect("invalid buffer");
+    buffer.data.map_state.load(atomic::Ordering::Acquire)
 }
 
 #[no_mangle]
@@ -1250,8 +1279,8 @@ pub unsafe extern "C" fn wgpuCommandEncoderBeginRenderPass(
                 })
                 .collect(),
         ),
-        depth_stencil_attachment: depth_stencil_attachment.as_ref(),
-        timestamp_writes: timestamp_writes.as_ref(),
+        depth_stencil_attachment,
+        timestamp_writes,
         occlusion_query_set: descriptor.occlusionQuerySet.as_ref().map(|v| v.id),
         multiview_mask: None,
     };
@@ -2000,6 +2029,11 @@ pub unsafe extern "C" fn wgpuDeviceCreateBuffer(
         data: BufferData {
             usage: descriptor.usage,
             size: descriptor.size,
+            map_state: Arc::new(std::sync::atomic::AtomicU32::new(if desc.mapped_at_creation {
+                native::WGPUBufferMapState_Mapped
+            } else {
+                native::WGPUBufferMapState_Unmapped
+            })),
         },
     }))
 }
@@ -2193,15 +2227,14 @@ pub unsafe extern "C" fn wgpuDeviceCreateRenderBundleEncoder(
         multiview: None,
     };
 
-    match wgc::command::RenderBundleEncoder::new(&desc, device_id) {
-        Ok(encoder) => Arc::into_raw(Arc::new(WGPURenderBundleEncoderImpl {
-            context: context.clone(),
-            encoder: Box::into_raw(Box::new(Some(Box::into_raw(Box::new(encoder))))),
-        })),
-        Err(cause) => {
-            handle_error_fatal(cause, "wgpuDeviceCreateRenderBundleEncoder");
-        }
+    let (encoder, error) = context.device_create_render_bundle_encoder(device_id, &desc);
+    if let Some(cause) = error {
+        handle_error_fatal(cause, "wgpuDeviceCreateRenderBundleEncoder");
     }
+    Arc::into_raw(Arc::new(WGPURenderBundleEncoderImpl {
+        context: context.clone(),
+        encoder: Box::into_raw(Box::new(Some(Box::into_raw(encoder)))),
+    }))
 }
 
 #[no_mangle]
@@ -2243,17 +2276,18 @@ pub unsafe extern "C" fn wgpuDeviceCreateRenderPipeline(
             buffers: Cow::Owned(
                 make_slice(descriptor.vertex.buffers, descriptor.vertex.bufferCount)
                     .iter()
-                    .map(|buffer| wgc::pipeline::VertexBufferLayout {
+                    .map(|buffer| {
+                        // An undefined step mode without attributes is an unused slot (webgpu.h);
+                        // wgpu 30 has unused vertex buffer slots.
+                        if buffer.stepMode == native::WGPUVertexStepMode_Undefined && buffer.attributeCount == 0 {
+                            return None;
+                        }
+                        Some(wgc::pipeline::VertexBufferLayout {
                         array_stride: buffer.arrayStride,
                         step_mode: match buffer.stepMode {
-                            native::WGPUVertexStepMode_Undefined if buffer.attributeCount > 0 => {
-                                wgt::VertexStepMode::Vertex
-                            }
+                            native::WGPUVertexStepMode_Undefined => wgt::VertexStepMode::Vertex,
                             native::WGPUVertexStepMode_Vertex => wgt::VertexStepMode::Vertex,
                             native::WGPUVertexStepMode_Instance => wgt::VertexStepMode::Instance,
-                            | native::WGPUVertexStepMode_Undefined => {
-                                panic!("Unused vertex buffers are currently not supported in vertex buffer layout. Instead, use a vertex buffer with no attributes and a defined vertex step mode.")
-                            }
                             _ => panic!("invalid vertex step mode for vertex buffer layout"),
                         },
                         attributes: Cow::Owned(
@@ -2267,6 +2301,7 @@ pub unsafe extern "C" fn wgpuDeviceCreateRenderPipeline(
                                 })
                                 .collect(),
                         ),
+                    })
                     })
                     .collect(),
             ),
@@ -2752,7 +2787,7 @@ pub unsafe extern "C" fn wgpuDevicePopErrorScope(
         }
     };
 
-    NULL_FUTURE
+    futures::completed()
 }
 
 #[no_mangle]
@@ -2847,6 +2882,26 @@ pub unsafe extern "C" fn wgpuInstanceProcessEvents(instance: native::WGPUInstanc
             handle_error_fatal(cause, "wgpuInstanceProcessEvents");
         }
     }
+    futures::process_events();
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wgpuInstanceWaitAny(
+    instance: native::WGPUInstance,
+    future_count: usize,
+    futures: *mut native::WGPUFutureWaitInfo,
+    timeout_ns: u64,
+) -> native::WGPUWaitStatus {
+    let instance = instance.as_ref().expect("invalid instance");
+    if future_count != 0 && futures.is_null() {
+        return native::WGPUWaitStatus_Error;
+    }
+    let waits = if future_count == 0 {
+        &mut []
+    } else {
+        std::slice::from_raw_parts_mut(futures, future_count)
+    };
+    futures::wait_any(&instance.context, waits, timeout_ns)
 }
 
 #[no_mangle]
@@ -2871,6 +2926,7 @@ pub unsafe extern "C" fn wgpuInstanceRequestAdapter(
                 },
                 force_fallback_adapter: options.forceFallbackAdapter != 0,
                 compatible_surface: options.compatibleSurface.as_ref().map(|surface| surface.id),
+                apply_limit_buckets: false,
             },
             match options.backendType {
                 native::WGPUBackendType_Undefined => wgt::Backends::all(),
@@ -2889,7 +2945,7 @@ pub unsafe extern "C" fn wgpuInstanceRequestAdapter(
                         callback_info.userdata1,
                         callback_info.userdata2,
                     );
-                    return NULL_FUTURE;
+                    return futures::completed();
                 }
                 backend_type => panic!("invalid backend type: 0x{backend_type:08X}"),
             },
@@ -2932,7 +2988,7 @@ pub unsafe extern "C" fn wgpuInstanceRequestAdapter(
         }
     };
 
-    NULL_FUTURE
+    futures::completed()
 }
 
 #[no_mangle]
@@ -2951,7 +3007,7 @@ pub unsafe extern "C" fn wgpuInstanceEnumerateAdapters(
         None => wgt::Backends::all(),
     };
 
-    let result = context.enumerate_adapters(inputs);
+    let result = context.enumerate_adapters(inputs, false);
     let count = result.len();
 
     if !adapters.is_null() {
@@ -3050,24 +3106,29 @@ pub unsafe extern "C" fn wgpuQueueOnSubmittedWorkDone(
     };
     let callback = callback_info.callback.expect("invalid callback");
     let userdata = new_userdata!(callback_info);
+    let future = futures::begin(callback_info.mode);
 
     let closure: wgc::device::queue::SubmittedWorkDoneClosure = Box::new(move || {
-        let empty_message = native::WGPUStringView {
-            data: std::ptr::null(),
-            length: 0,
-        };
-        callback(
-            native::WGPUQueueWorkDoneStatus_Success,
-            empty_message,
-            userdata.get_1(),
-            userdata.get_2(),
+        futures::complete(
+            future,
+            Box::new(move || {
+                let empty_message = native::WGPUStringView {
+                    data: std::ptr::null(),
+                    length: 0,
+                };
+                callback(
+                    native::WGPUQueueWorkDoneStatus_Success,
+                    empty_message,
+                    userdata.get_1(),
+                    userdata.get_2(),
+                );
+            }),
         );
     });
 
     context.queue_on_submitted_work_done(queue_id, closure);
 
-    // TODO: Properly handle futures.
-    NULL_FUTURE
+    future
 }
 
 #[no_mangle]
@@ -3306,7 +3367,8 @@ pub unsafe extern "C" fn wgpuRenderBundleEncoderFinish(
         None => wgt::RenderBundleDescriptor::default(),
     };
 
-    let (render_bundle_id, error) = context.render_bundle_encoder_finish(*encoder, &desc, None);
+    let mut encoder = encoder;
+    let (render_bundle_id, error) = context.render_bundle_encoder_finish(&mut encoder, &desc, None);
     if let Some(cause) = error {
         handle_error_fatal(cause, "wgpuRenderBundleEncoderFinish");
     }
@@ -3378,12 +3440,14 @@ pub unsafe extern "C" fn wgpuRenderBundleEncoderSetBindGroup(
     let encoder = encoder.expect("invalid render bundle");
     let encoder = encoder.as_mut().unwrap();
 
+    // A count of zero may come with a null pointer, which a slice may not have.
+    let dynamic_offsets = make_slice(dynamic_offsets, dynamic_offset_count);
     bundle_ffi::wgpu_render_bundle_set_bind_group(
         encoder,
         group_index,
         bind_group_id,
-        dynamic_offsets,
-        dynamic_offset_count,
+        dynamic_offsets.as_ptr(),
+        dynamic_offsets.len(),
     );
 }
 
@@ -3437,8 +3501,8 @@ pub unsafe extern "C" fn wgpuRenderBundleEncoderSetVertexBuffer(
     size: u64,
 ) {
     let bundle = bundle.as_ref().expect("invalid render bundle");
-    // TODO: as per webgpu.h buffer is nullable
-    let buffer_id = buffer.as_ref().expect("invalid buffer").id;
+    // A null buffer unbinds the slot (webgpu.h).
+    let buffer_id = buffer.as_ref().map(|buffer| buffer.id);
     let encoder = bundle.encoder.as_mut().expect("invalid render bundle");
     let encoder = encoder.expect("invalid render bundle");
     let encoder = encoder.as_mut().unwrap();
@@ -3892,8 +3956,8 @@ pub unsafe extern "C" fn wgpuRenderPassEncoderSetVertexBuffer(
     size: u64,
 ) {
     let pass = pass.as_ref().expect("invalid render pass");
-    // TODO: as per webgpu.h buffer is nullable
-    let buffer_id = buffer.as_ref().expect("invalid buffer").id;
+    // A null buffer unbinds the slot (webgpu.h).
+    let buffer_id = buffer.as_ref().map(|buffer| buffer.id);
     let encoder = pass.encoder.as_mut().expect("invalid compute pass encoder");
 
     match pass.context.render_pass_set_vertex_buffer(
@@ -4618,7 +4682,9 @@ pub unsafe extern "C" fn wgpuRenderBundleEncoderSetImmediates(
     let encoder = encoder.expect("invalid render bundle");
     let encoder = encoder.as_mut().unwrap();
 
-    bundle_ffi::wgpu_render_bundle_set_immediates(encoder, offset, size, data);
+    // A size of zero may come with a null pointer, which a slice may not have.
+    let data = make_slice(data, size as usize);
+    bundle_ffi::wgpu_render_bundle_set_immediates(encoder, offset, data.len() as u32, data.as_ptr());
 }
 
 #[no_mangle]

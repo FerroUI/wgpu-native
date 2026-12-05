@@ -33,8 +33,8 @@ use crate::conv::map_primitive_state;
 pub mod conv;
 pub mod futures;
 mod interop;
-mod procs;
 pub mod logging;
+mod procs;
 pub mod unimplemented;
 pub mod utils;
 
@@ -956,7 +956,10 @@ pub unsafe extern "C" fn wgpuBufferDestroy(buffer: native::WGPUBuffer) {
     // Per spec, no error to report. Even calling destroy multiple times is valid.
     context.buffer_destroy(buffer_id);
     let buffer = buffer.as_ref().expect("invalid buffer");
-    buffer.data.map_state.store(native::WGPUBufferMapState_Unmapped, atomic::Ordering::Release);
+    buffer.data.map_state.store(
+        native::WGPUBufferMapState_Unmapped as u32,
+        atomic::Ordering::Release,
+    );
 }
 
 #[no_mangle]
@@ -1033,12 +1036,20 @@ pub unsafe extern "C" fn wgpuBufferMapAsync(
 ) -> native::WGPUFuture {
     let (buffer_id, context, error_sink, map_state) = {
         let buffer = buffer.as_ref().expect("invalid buffer");
-        (buffer.id, &buffer.context, &buffer.error_sink, buffer.data.map_state.clone())
+        (
+            buffer.id,
+            &buffer.context,
+            &buffer.error_sink,
+            buffer.data.map_state.clone(),
+        )
     };
     let callback = callback_info.callback.expect("invalid callback");
     let userdata = new_userdata!(callback_info);
     let future = futures::begin(callback_info.mode);
-    let previous_state = map_state.swap(native::WGPUBufferMapState_Pending, atomic::Ordering::AcqRel);
+    let previous_state = map_state.swap(
+        native::WGPUBufferMapState_Pending as u32,
+        atomic::Ordering::AcqRel,
+    );
 
     let operation = wgc::resource::BufferMapOperation {
         host: match mode as native::WGPUMapMode {
@@ -1062,7 +1073,7 @@ pub unsafe extern "C" fn wgpuBufferMapAsync(
             };
             map_state.store(
                 if status == native::WGPUMapAsyncStatus_Success {
-                    native::WGPUBufferMapState_Mapped
+                    native::WGPUBufferMapState_Mapped as u32
                 } else {
                     previous_state
                 },
@@ -1109,13 +1120,18 @@ pub unsafe extern "C" fn wgpuBufferUnmap(buffer: native::WGPUBuffer) {
         handle_error(error_sink, cause, None, "wgpuBufferUnmap");
     }
     let buffer = buffer.as_ref().expect("invalid buffer");
-    buffer.data.map_state.store(native::WGPUBufferMapState_Unmapped, atomic::Ordering::Release);
+    buffer.data.map_state.store(
+        native::WGPUBufferMapState_Unmapped as u32,
+        atomic::Ordering::Release,
+    );
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn wgpuBufferGetMapState(buffer: native::WGPUBuffer) -> native::WGPUBufferMapState {
+pub unsafe extern "C" fn wgpuBufferGetMapState(
+    buffer: native::WGPUBuffer,
+) -> native::WGPUBufferMapState {
     let buffer = buffer.as_ref().expect("invalid buffer");
-    buffer.data.map_state.load(atomic::Ordering::Acquire)
+    buffer.data.map_state.load(atomic::Ordering::Acquire) as native::WGPUBufferMapState
 }
 
 #[no_mangle]
@@ -2029,11 +2045,13 @@ pub unsafe extern "C" fn wgpuDeviceCreateBuffer(
         data: BufferData {
             usage: descriptor.usage,
             size: descriptor.size,
-            map_state: Arc::new(std::sync::atomic::AtomicU32::new(if desc.mapped_at_creation {
-                native::WGPUBufferMapState_Mapped
-            } else {
-                native::WGPUBufferMapState_Unmapped
-            })),
+            map_state: Arc::new(std::sync::atomic::AtomicU32::new(
+                if desc.mapped_at_creation {
+                    native::WGPUBufferMapState_Mapped as u32
+                } else {
+                    native::WGPUBufferMapState_Unmapped as u32
+                },
+            )),
         },
     }))
 }
@@ -2279,29 +2297,33 @@ pub unsafe extern "C" fn wgpuDeviceCreateRenderPipeline(
                     .map(|buffer| {
                         // An undefined step mode without attributes is an unused slot (webgpu.h);
                         // wgpu 30 has unused vertex buffer slots.
-                        if buffer.stepMode == native::WGPUVertexStepMode_Undefined && buffer.attributeCount == 0 {
+                        if buffer.stepMode == native::WGPUVertexStepMode_Undefined
+                            && buffer.attributeCount == 0
+                        {
                             return None;
                         }
                         Some(wgc::pipeline::VertexBufferLayout {
-                        array_stride: buffer.arrayStride,
-                        step_mode: match buffer.stepMode {
-                            native::WGPUVertexStepMode_Undefined => wgt::VertexStepMode::Vertex,
-                            native::WGPUVertexStepMode_Vertex => wgt::VertexStepMode::Vertex,
-                            native::WGPUVertexStepMode_Instance => wgt::VertexStepMode::Instance,
-                            _ => panic!("invalid vertex step mode for vertex buffer layout"),
-                        },
-                        attributes: Cow::Owned(
-                            make_slice(buffer.attributes, buffer.attributeCount)
-                                .iter()
-                                .map(|attribute| wgt::VertexAttribute {
-                                    format: conv::map_vertex_format(attribute.format)
-                                        .expect("invalid vertex format for vertex attribute"),
-                                    offset: attribute.offset,
-                                    shader_location: attribute.shaderLocation,
-                                })
-                                .collect(),
-                        ),
-                    })
+                            array_stride: buffer.arrayStride,
+                            step_mode: match buffer.stepMode {
+                                native::WGPUVertexStepMode_Undefined => wgt::VertexStepMode::Vertex,
+                                native::WGPUVertexStepMode_Vertex => wgt::VertexStepMode::Vertex,
+                                native::WGPUVertexStepMode_Instance => {
+                                    wgt::VertexStepMode::Instance
+                                }
+                                _ => panic!("invalid vertex step mode for vertex buffer layout"),
+                            },
+                            attributes: Cow::Owned(
+                                make_slice(buffer.attributes, buffer.attributeCount)
+                                    .iter()
+                                    .map(|attribute| wgt::VertexAttribute {
+                                        format: conv::map_vertex_format(attribute.format)
+                                            .expect("invalid vertex format for vertex attribute"),
+                                        offset: attribute.offset,
+                                        shader_location: attribute.shaderLocation,
+                                    })
+                                    .collect(),
+                            ),
+                        })
                     })
                     .collect(),
             ),
@@ -4684,7 +4706,12 @@ pub unsafe extern "C" fn wgpuRenderBundleEncoderSetImmediates(
 
     // A size of zero may come with a null pointer, which a slice may not have.
     let data = make_slice(data, size as usize);
-    bundle_ffi::wgpu_render_bundle_set_immediates(encoder, offset, data.len() as u32, data.as_ptr());
+    bundle_ffi::wgpu_render_bundle_set_immediates(
+        encoder,
+        offset,
+        data.len() as u32,
+        data.as_ptr(),
+    );
 }
 
 #[no_mangle]

@@ -7,7 +7,9 @@ use crate::native;
 macro_rules! proc_of {
     ($function:path) => {
         // SAFETY: a C function pointer, called through the type its name declares.
-        Some(unsafe { std::mem::transmute::<*const (), unsafe extern "C" fn()>($function as *const ()) })
+        Some(unsafe {
+            std::mem::transmute::<*const (), unsafe extern "C" fn()>($function as *const ())
+        })
     };
 }
 
@@ -41,37 +43,71 @@ pub fn lookup(name: &[u8]) -> native::WGPUProc {
         b"wgpuCommandBufferAddRef" => proc_of!(crate::wgpuCommandBufferAddRef),
         b"wgpuCommandBufferRelease" => proc_of!(crate::wgpuCommandBufferRelease),
         b"wgpuCommandEncoderAddRef" => proc_of!(crate::wgpuCommandEncoderAddRef),
-        b"wgpuCommandEncoderBeginComputePass" => proc_of!(crate::wgpuCommandEncoderBeginComputePass),
+        b"wgpuCommandEncoderBeginComputePass" => {
+            proc_of!(crate::wgpuCommandEncoderBeginComputePass)
+        }
         b"wgpuCommandEncoderBeginRenderPass" => proc_of!(crate::wgpuCommandEncoderBeginRenderPass),
         b"wgpuCommandEncoderClearBuffer" => proc_of!(crate::wgpuCommandEncoderClearBuffer),
         b"wgpuCommandEncoderClearTexture" => proc_of!(crate::wgpuCommandEncoderClearTexture),
-        b"wgpuCommandEncoderCopyBufferToBuffer" => proc_of!(crate::wgpuCommandEncoderCopyBufferToBuffer),
-        b"wgpuCommandEncoderCopyBufferToTexture" => proc_of!(crate::wgpuCommandEncoderCopyBufferToTexture),
-        b"wgpuCommandEncoderCopyTextureToBuffer" => proc_of!(crate::wgpuCommandEncoderCopyTextureToBuffer),
-        b"wgpuCommandEncoderCopyTextureToTexture" => proc_of!(crate::wgpuCommandEncoderCopyTextureToTexture),
+        b"wgpuCommandEncoderCopyBufferToBuffer" => {
+            proc_of!(crate::wgpuCommandEncoderCopyBufferToBuffer)
+        }
+        b"wgpuCommandEncoderCopyBufferToTexture" => {
+            proc_of!(crate::wgpuCommandEncoderCopyBufferToTexture)
+        }
+        b"wgpuCommandEncoderCopyTextureToBuffer" => {
+            proc_of!(crate::wgpuCommandEncoderCopyTextureToBuffer)
+        }
+        b"wgpuCommandEncoderCopyTextureToTexture" => {
+            proc_of!(crate::wgpuCommandEncoderCopyTextureToTexture)
+        }
         b"wgpuCommandEncoderFinish" => proc_of!(crate::wgpuCommandEncoderFinish),
-        b"wgpuCommandEncoderInsertDebugMarker" => proc_of!(crate::wgpuCommandEncoderInsertDebugMarker),
+        b"wgpuCommandEncoderInsertDebugMarker" => {
+            proc_of!(crate::wgpuCommandEncoderInsertDebugMarker)
+        }
         b"wgpuCommandEncoderPopDebugGroup" => proc_of!(crate::wgpuCommandEncoderPopDebugGroup),
         b"wgpuCommandEncoderPushDebugGroup" => proc_of!(crate::wgpuCommandEncoderPushDebugGroup),
         b"wgpuCommandEncoderRelease" => proc_of!(crate::wgpuCommandEncoderRelease),
         b"wgpuCommandEncoderResolveQuerySet" => proc_of!(crate::wgpuCommandEncoderResolveQuerySet),
         b"wgpuCommandEncoderWriteTimestamp" => proc_of!(crate::wgpuCommandEncoderWriteTimestamp),
         b"wgpuComputePassEncoderAddRef" => proc_of!(crate::wgpuComputePassEncoderAddRef),
-        b"wgpuComputePassEncoderBeginPipelineStatisticsQuery" => proc_of!(crate::wgpuComputePassEncoderBeginPipelineStatisticsQuery),
-        b"wgpuComputePassEncoderDispatchWorkgroups" => proc_of!(crate::wgpuComputePassEncoderDispatchWorkgroups),
-        b"wgpuComputePassEncoderDispatchWorkgroupsIndirect" => proc_of!(crate::wgpuComputePassEncoderDispatchWorkgroupsIndirect),
+        b"wgpuComputePassEncoderBeginPipelineStatisticsQuery" => {
+            proc_of!(crate::wgpuComputePassEncoderBeginPipelineStatisticsQuery)
+        }
+        b"wgpuComputePassEncoderDispatchWorkgroups" => {
+            proc_of!(crate::wgpuComputePassEncoderDispatchWorkgroups)
+        }
+        b"wgpuComputePassEncoderDispatchWorkgroupsIndirect" => {
+            proc_of!(crate::wgpuComputePassEncoderDispatchWorkgroupsIndirect)
+        }
         b"wgpuComputePassEncoderEnd" => proc_of!(crate::wgpuComputePassEncoderEnd),
-        b"wgpuComputePassEncoderEndPipelineStatisticsQuery" => proc_of!(crate::wgpuComputePassEncoderEndPipelineStatisticsQuery),
-        b"wgpuComputePassEncoderInsertDebugMarker" => proc_of!(crate::wgpuComputePassEncoderInsertDebugMarker),
-        b"wgpuComputePassEncoderPopDebugGroup" => proc_of!(crate::wgpuComputePassEncoderPopDebugGroup),
-        b"wgpuComputePassEncoderPushDebugGroup" => proc_of!(crate::wgpuComputePassEncoderPushDebugGroup),
+        b"wgpuComputePassEncoderEndPipelineStatisticsQuery" => {
+            proc_of!(crate::wgpuComputePassEncoderEndPipelineStatisticsQuery)
+        }
+        b"wgpuComputePassEncoderInsertDebugMarker" => {
+            proc_of!(crate::wgpuComputePassEncoderInsertDebugMarker)
+        }
+        b"wgpuComputePassEncoderPopDebugGroup" => {
+            proc_of!(crate::wgpuComputePassEncoderPopDebugGroup)
+        }
+        b"wgpuComputePassEncoderPushDebugGroup" => {
+            proc_of!(crate::wgpuComputePassEncoderPushDebugGroup)
+        }
         b"wgpuComputePassEncoderRelease" => proc_of!(crate::wgpuComputePassEncoderRelease),
-        b"wgpuComputePassEncoderSetBindGroup" => proc_of!(crate::wgpuComputePassEncoderSetBindGroup),
-        b"wgpuComputePassEncoderSetImmediates" => proc_of!(crate::wgpuComputePassEncoderSetImmediates),
+        b"wgpuComputePassEncoderSetBindGroup" => {
+            proc_of!(crate::wgpuComputePassEncoderSetBindGroup)
+        }
+        b"wgpuComputePassEncoderSetImmediates" => {
+            proc_of!(crate::wgpuComputePassEncoderSetImmediates)
+        }
         b"wgpuComputePassEncoderSetPipeline" => proc_of!(crate::wgpuComputePassEncoderSetPipeline),
-        b"wgpuComputePassEncoderWriteTimestamp" => proc_of!(crate::wgpuComputePassEncoderWriteTimestamp),
+        b"wgpuComputePassEncoderWriteTimestamp" => {
+            proc_of!(crate::wgpuComputePassEncoderWriteTimestamp)
+        }
         b"wgpuComputePipelineAddRef" => proc_of!(crate::wgpuComputePipelineAddRef),
-        b"wgpuComputePipelineGetBindGroupLayout" => proc_of!(crate::wgpuComputePipelineGetBindGroupLayout),
+        b"wgpuComputePipelineGetBindGroupLayout" => {
+            proc_of!(crate::wgpuComputePipelineGetBindGroupLayout)
+        }
         b"wgpuComputePipelineRelease" => proc_of!(crate::wgpuComputePipelineRelease),
         b"wgpuCreateInstance" => proc_of!(crate::wgpuCreateInstance),
         b"wgpuDeviceAddRef" => proc_of!(crate::wgpuDeviceAddRef),
@@ -82,12 +118,16 @@ pub fn lookup(name: &[u8]) -> native::WGPUProc {
         b"wgpuDeviceCreateComputePipeline" => proc_of!(crate::wgpuDeviceCreateComputePipeline),
         b"wgpuDeviceCreatePipelineLayout" => proc_of!(crate::wgpuDeviceCreatePipelineLayout),
         b"wgpuDeviceCreateQuerySet" => proc_of!(crate::wgpuDeviceCreateQuerySet),
-        b"wgpuDeviceCreateRenderBundleEncoder" => proc_of!(crate::wgpuDeviceCreateRenderBundleEncoder),
+        b"wgpuDeviceCreateRenderBundleEncoder" => {
+            proc_of!(crate::wgpuDeviceCreateRenderBundleEncoder)
+        }
         b"wgpuDeviceCreateRenderPipeline" => proc_of!(crate::wgpuDeviceCreateRenderPipeline),
         b"wgpuDeviceCreateSampler" => proc_of!(crate::wgpuDeviceCreateSampler),
         b"wgpuDeviceCreateShaderModule" => proc_of!(crate::wgpuDeviceCreateShaderModule),
         b"wgpuDeviceCreateShaderModuleSpirV" => proc_of!(crate::wgpuDeviceCreateShaderModuleSpirV),
-        b"wgpuDeviceCreateShaderModuleTrusted" => proc_of!(crate::wgpuDeviceCreateShaderModuleTrusted),
+        b"wgpuDeviceCreateShaderModuleTrusted" => {
+            proc_of!(crate::wgpuDeviceCreateShaderModuleTrusted)
+        }
         b"wgpuDeviceCreateTexture" => proc_of!(crate::wgpuDeviceCreateTexture),
         b"wgpuDeviceDestroy" => proc_of!(crate::wgpuDeviceDestroy),
         b"wgpuDeviceGetFeatures" => proc_of!(crate::wgpuDeviceGetFeatures),
@@ -99,8 +139,12 @@ pub fn lookup(name: &[u8]) -> native::WGPUProc {
         b"wgpuDevicePopErrorScope" => proc_of!(crate::wgpuDevicePopErrorScope),
         b"wgpuDevicePushErrorScope" => proc_of!(crate::wgpuDevicePushErrorScope),
         b"wgpuDeviceRelease" => proc_of!(crate::wgpuDeviceRelease),
-        b"wgpuDeviceStartGraphicsDebuggerCapture" => proc_of!(crate::wgpuDeviceStartGraphicsDebuggerCapture),
-        b"wgpuDeviceStopGraphicsDebuggerCapture" => proc_of!(crate::wgpuDeviceStopGraphicsDebuggerCapture),
+        b"wgpuDeviceStartGraphicsDebuggerCapture" => {
+            proc_of!(crate::wgpuDeviceStartGraphicsDebuggerCapture)
+        }
+        b"wgpuDeviceStopGraphicsDebuggerCapture" => {
+            proc_of!(crate::wgpuDeviceStopGraphicsDebuggerCapture)
+        }
         b"wgpuGenerateReport" => proc_of!(crate::wgpuGenerateReport),
         b"wgpuGetInstanceFeatures" => proc_of!(crate::wgpuGetInstanceFeatures),
         b"wgpuGetInstanceLimits" => proc_of!(crate::wgpuGetInstanceLimits),
@@ -120,7 +164,9 @@ pub fn lookup(name: &[u8]) -> native::WGPUProc {
         b"wgpuQuerySetGetType" => proc_of!(crate::wgpuQuerySetGetType),
         b"wgpuQuerySetRelease" => proc_of!(crate::wgpuQuerySetRelease),
         b"wgpuQueueAddRef" => proc_of!(crate::wgpuQueueAddRef),
-        b"wgpuQueueGetNativeMetalCommandQueue" => proc_of!(crate::wgpuQueueGetNativeMetalCommandQueue),
+        b"wgpuQueueGetNativeMetalCommandQueue" => {
+            proc_of!(crate::wgpuQueueGetNativeMetalCommandQueue)
+        }
         b"wgpuQueueGetTimestampPeriod" => proc_of!(crate::wgpuQueueGetTimestampPeriod),
         b"wgpuQueueOnSubmittedWorkDone" => proc_of!(crate::wgpuQueueOnSubmittedWorkDone),
         b"wgpuQueueRelease" => proc_of!(crate::wgpuQueueRelease),
@@ -131,60 +177,128 @@ pub fn lookup(name: &[u8]) -> native::WGPUProc {
         b"wgpuRenderBundleAddRef" => proc_of!(crate::wgpuRenderBundleAddRef),
         b"wgpuRenderBundleEncoderAddRef" => proc_of!(crate::wgpuRenderBundleEncoderAddRef),
         b"wgpuRenderBundleEncoderDraw" => proc_of!(crate::wgpuRenderBundleEncoderDraw),
-        b"wgpuRenderBundleEncoderDrawIndexed" => proc_of!(crate::wgpuRenderBundleEncoderDrawIndexed),
-        b"wgpuRenderBundleEncoderDrawIndexedIndirect" => proc_of!(crate::wgpuRenderBundleEncoderDrawIndexedIndirect),
-        b"wgpuRenderBundleEncoderDrawIndirect" => proc_of!(crate::wgpuRenderBundleEncoderDrawIndirect),
+        b"wgpuRenderBundleEncoderDrawIndexed" => {
+            proc_of!(crate::wgpuRenderBundleEncoderDrawIndexed)
+        }
+        b"wgpuRenderBundleEncoderDrawIndexedIndirect" => {
+            proc_of!(crate::wgpuRenderBundleEncoderDrawIndexedIndirect)
+        }
+        b"wgpuRenderBundleEncoderDrawIndirect" => {
+            proc_of!(crate::wgpuRenderBundleEncoderDrawIndirect)
+        }
         b"wgpuRenderBundleEncoderFinish" => proc_of!(crate::wgpuRenderBundleEncoderFinish),
-        b"wgpuRenderBundleEncoderInsertDebugMarker" => proc_of!(crate::wgpuRenderBundleEncoderInsertDebugMarker),
-        b"wgpuRenderBundleEncoderPopDebugGroup" => proc_of!(crate::wgpuRenderBundleEncoderPopDebugGroup),
-        b"wgpuRenderBundleEncoderPushDebugGroup" => proc_of!(crate::wgpuRenderBundleEncoderPushDebugGroup),
+        b"wgpuRenderBundleEncoderInsertDebugMarker" => {
+            proc_of!(crate::wgpuRenderBundleEncoderInsertDebugMarker)
+        }
+        b"wgpuRenderBundleEncoderPopDebugGroup" => {
+            proc_of!(crate::wgpuRenderBundleEncoderPopDebugGroup)
+        }
+        b"wgpuRenderBundleEncoderPushDebugGroup" => {
+            proc_of!(crate::wgpuRenderBundleEncoderPushDebugGroup)
+        }
         b"wgpuRenderBundleEncoderRelease" => proc_of!(crate::wgpuRenderBundleEncoderRelease),
-        b"wgpuRenderBundleEncoderSetBindGroup" => proc_of!(crate::wgpuRenderBundleEncoderSetBindGroup),
-        b"wgpuRenderBundleEncoderSetImmediates" => proc_of!(crate::wgpuRenderBundleEncoderSetImmediates),
-        b"wgpuRenderBundleEncoderSetIndexBuffer" => proc_of!(crate::wgpuRenderBundleEncoderSetIndexBuffer),
-        b"wgpuRenderBundleEncoderSetPipeline" => proc_of!(crate::wgpuRenderBundleEncoderSetPipeline),
-        b"wgpuRenderBundleEncoderSetVertexBuffer" => proc_of!(crate::wgpuRenderBundleEncoderSetVertexBuffer),
+        b"wgpuRenderBundleEncoderSetBindGroup" => {
+            proc_of!(crate::wgpuRenderBundleEncoderSetBindGroup)
+        }
+        b"wgpuRenderBundleEncoderSetImmediates" => {
+            proc_of!(crate::wgpuRenderBundleEncoderSetImmediates)
+        }
+        b"wgpuRenderBundleEncoderSetIndexBuffer" => {
+            proc_of!(crate::wgpuRenderBundleEncoderSetIndexBuffer)
+        }
+        b"wgpuRenderBundleEncoderSetPipeline" => {
+            proc_of!(crate::wgpuRenderBundleEncoderSetPipeline)
+        }
+        b"wgpuRenderBundleEncoderSetVertexBuffer" => {
+            proc_of!(crate::wgpuRenderBundleEncoderSetVertexBuffer)
+        }
         b"wgpuRenderBundleRelease" => proc_of!(crate::wgpuRenderBundleRelease),
         b"wgpuRenderPassEncoderAddRef" => proc_of!(crate::wgpuRenderPassEncoderAddRef),
-        b"wgpuRenderPassEncoderBeginOcclusionQuery" => proc_of!(crate::wgpuRenderPassEncoderBeginOcclusionQuery),
-        b"wgpuRenderPassEncoderBeginPipelineStatisticsQuery" => proc_of!(crate::wgpuRenderPassEncoderBeginPipelineStatisticsQuery),
+        b"wgpuRenderPassEncoderBeginOcclusionQuery" => {
+            proc_of!(crate::wgpuRenderPassEncoderBeginOcclusionQuery)
+        }
+        b"wgpuRenderPassEncoderBeginPipelineStatisticsQuery" => {
+            proc_of!(crate::wgpuRenderPassEncoderBeginPipelineStatisticsQuery)
+        }
         b"wgpuRenderPassEncoderDraw" => proc_of!(crate::wgpuRenderPassEncoderDraw),
         b"wgpuRenderPassEncoderDrawIndexed" => proc_of!(crate::wgpuRenderPassEncoderDrawIndexed),
-        b"wgpuRenderPassEncoderDrawIndexedIndirect" => proc_of!(crate::wgpuRenderPassEncoderDrawIndexedIndirect),
+        b"wgpuRenderPassEncoderDrawIndexedIndirect" => {
+            proc_of!(crate::wgpuRenderPassEncoderDrawIndexedIndirect)
+        }
         b"wgpuRenderPassEncoderDrawIndirect" => proc_of!(crate::wgpuRenderPassEncoderDrawIndirect),
         b"wgpuRenderPassEncoderEnd" => proc_of!(crate::wgpuRenderPassEncoderEnd),
-        b"wgpuRenderPassEncoderEndOcclusionQuery" => proc_of!(crate::wgpuRenderPassEncoderEndOcclusionQuery),
-        b"wgpuRenderPassEncoderEndPipelineStatisticsQuery" => proc_of!(crate::wgpuRenderPassEncoderEndPipelineStatisticsQuery),
-        b"wgpuRenderPassEncoderExecuteBundles" => proc_of!(crate::wgpuRenderPassEncoderExecuteBundles),
-        b"wgpuRenderPassEncoderInsertDebugMarker" => proc_of!(crate::wgpuRenderPassEncoderInsertDebugMarker),
-        b"wgpuRenderPassEncoderMultiDrawIndexedIndirect" => proc_of!(crate::wgpuRenderPassEncoderMultiDrawIndexedIndirect),
-        b"wgpuRenderPassEncoderMultiDrawIndexedIndirectCount" => proc_of!(crate::wgpuRenderPassEncoderMultiDrawIndexedIndirectCount),
-        b"wgpuRenderPassEncoderMultiDrawIndirect" => proc_of!(crate::wgpuRenderPassEncoderMultiDrawIndirect),
-        b"wgpuRenderPassEncoderMultiDrawIndirectCount" => proc_of!(crate::wgpuRenderPassEncoderMultiDrawIndirectCount),
-        b"wgpuRenderPassEncoderPopDebugGroup" => proc_of!(crate::wgpuRenderPassEncoderPopDebugGroup),
-        b"wgpuRenderPassEncoderPushDebugGroup" => proc_of!(crate::wgpuRenderPassEncoderPushDebugGroup),
+        b"wgpuRenderPassEncoderEndOcclusionQuery" => {
+            proc_of!(crate::wgpuRenderPassEncoderEndOcclusionQuery)
+        }
+        b"wgpuRenderPassEncoderEndPipelineStatisticsQuery" => {
+            proc_of!(crate::wgpuRenderPassEncoderEndPipelineStatisticsQuery)
+        }
+        b"wgpuRenderPassEncoderExecuteBundles" => {
+            proc_of!(crate::wgpuRenderPassEncoderExecuteBundles)
+        }
+        b"wgpuRenderPassEncoderInsertDebugMarker" => {
+            proc_of!(crate::wgpuRenderPassEncoderInsertDebugMarker)
+        }
+        b"wgpuRenderPassEncoderMultiDrawIndexedIndirect" => {
+            proc_of!(crate::wgpuRenderPassEncoderMultiDrawIndexedIndirect)
+        }
+        b"wgpuRenderPassEncoderMultiDrawIndexedIndirectCount" => {
+            proc_of!(crate::wgpuRenderPassEncoderMultiDrawIndexedIndirectCount)
+        }
+        b"wgpuRenderPassEncoderMultiDrawIndirect" => {
+            proc_of!(crate::wgpuRenderPassEncoderMultiDrawIndirect)
+        }
+        b"wgpuRenderPassEncoderMultiDrawIndirectCount" => {
+            proc_of!(crate::wgpuRenderPassEncoderMultiDrawIndirectCount)
+        }
+        b"wgpuRenderPassEncoderPopDebugGroup" => {
+            proc_of!(crate::wgpuRenderPassEncoderPopDebugGroup)
+        }
+        b"wgpuRenderPassEncoderPushDebugGroup" => {
+            proc_of!(crate::wgpuRenderPassEncoderPushDebugGroup)
+        }
         b"wgpuRenderPassEncoderRelease" => proc_of!(crate::wgpuRenderPassEncoderRelease),
         b"wgpuRenderPassEncoderSetBindGroup" => proc_of!(crate::wgpuRenderPassEncoderSetBindGroup),
-        b"wgpuRenderPassEncoderSetBlendConstant" => proc_of!(crate::wgpuRenderPassEncoderSetBlendConstant),
-        b"wgpuRenderPassEncoderSetImmediates" => proc_of!(crate::wgpuRenderPassEncoderSetImmediates),
-        b"wgpuRenderPassEncoderSetIndexBuffer" => proc_of!(crate::wgpuRenderPassEncoderSetIndexBuffer),
+        b"wgpuRenderPassEncoderSetBlendConstant" => {
+            proc_of!(crate::wgpuRenderPassEncoderSetBlendConstant)
+        }
+        b"wgpuRenderPassEncoderSetImmediates" => {
+            proc_of!(crate::wgpuRenderPassEncoderSetImmediates)
+        }
+        b"wgpuRenderPassEncoderSetIndexBuffer" => {
+            proc_of!(crate::wgpuRenderPassEncoderSetIndexBuffer)
+        }
         b"wgpuRenderPassEncoderSetPipeline" => proc_of!(crate::wgpuRenderPassEncoderSetPipeline),
-        b"wgpuRenderPassEncoderSetScissorRect" => proc_of!(crate::wgpuRenderPassEncoderSetScissorRect),
-        b"wgpuRenderPassEncoderSetStencilReference" => proc_of!(crate::wgpuRenderPassEncoderSetStencilReference),
-        b"wgpuRenderPassEncoderSetVertexBuffer" => proc_of!(crate::wgpuRenderPassEncoderSetVertexBuffer),
+        b"wgpuRenderPassEncoderSetScissorRect" => {
+            proc_of!(crate::wgpuRenderPassEncoderSetScissorRect)
+        }
+        b"wgpuRenderPassEncoderSetStencilReference" => {
+            proc_of!(crate::wgpuRenderPassEncoderSetStencilReference)
+        }
+        b"wgpuRenderPassEncoderSetVertexBuffer" => {
+            proc_of!(crate::wgpuRenderPassEncoderSetVertexBuffer)
+        }
         b"wgpuRenderPassEncoderSetViewport" => proc_of!(crate::wgpuRenderPassEncoderSetViewport),
-        b"wgpuRenderPassEncoderWriteTimestamp" => proc_of!(crate::wgpuRenderPassEncoderWriteTimestamp),
+        b"wgpuRenderPassEncoderWriteTimestamp" => {
+            proc_of!(crate::wgpuRenderPassEncoderWriteTimestamp)
+        }
         b"wgpuRenderPipelineAddRef" => proc_of!(crate::wgpuRenderPipelineAddRef),
-        b"wgpuRenderPipelineGetBindGroupLayout" => proc_of!(crate::wgpuRenderPipelineGetBindGroupLayout),
+        b"wgpuRenderPipelineGetBindGroupLayout" => {
+            proc_of!(crate::wgpuRenderPipelineGetBindGroupLayout)
+        }
         b"wgpuRenderPipelineRelease" => proc_of!(crate::wgpuRenderPipelineRelease),
         b"wgpuSamplerAddRef" => proc_of!(crate::wgpuSamplerAddRef),
         b"wgpuSamplerRelease" => proc_of!(crate::wgpuSamplerRelease),
         b"wgpuShaderModuleAddRef" => proc_of!(crate::wgpuShaderModuleAddRef),
         b"wgpuShaderModuleRelease" => proc_of!(crate::wgpuShaderModuleRelease),
         b"wgpuSupportedFeaturesFreeMembers" => proc_of!(crate::wgpuSupportedFeaturesFreeMembers),
-        b"wgpuSupportedInstanceFeaturesFreeMembers" => proc_of!(crate::wgpuSupportedInstanceFeaturesFreeMembers),
+        b"wgpuSupportedInstanceFeaturesFreeMembers" => {
+            proc_of!(crate::wgpuSupportedInstanceFeaturesFreeMembers)
+        }
         b"wgpuSurfaceAddRef" => proc_of!(crate::wgpuSurfaceAddRef),
-        b"wgpuSurfaceCapabilitiesFreeMembers" => proc_of!(crate::wgpuSurfaceCapabilitiesFreeMembers),
+        b"wgpuSurfaceCapabilitiesFreeMembers" => {
+            proc_of!(crate::wgpuSurfaceCapabilitiesFreeMembers)
+        }
         b"wgpuSurfaceConfigure" => proc_of!(crate::wgpuSurfaceConfigure),
         b"wgpuSurfaceGetCapabilities" => proc_of!(crate::wgpuSurfaceGetCapabilities),
         b"wgpuSurfaceGetCurrentTexture" => proc_of!(crate::wgpuSurfaceGetCurrentTexture),
@@ -208,9 +322,40 @@ pub fn lookup(name: &[u8]) -> native::WGPUProc {
         b"wgpuTextureViewRelease" => proc_of!(crate::wgpuTextureViewRelease),
         b"wgpuGetProcAddress" => proc_of!(wgpuGetProcAddress),
         #[cfg(any(target_os = "macos", target_os = "ios"))]
-        b"wgpuDeviceCreateTextureFromMetal" => proc_of!(crate::interop::wgpuDeviceCreateTextureFromMetal),
+        b"wgpuDeviceCreateTextureFromMetal" => {
+            proc_of!(crate::interop::wgpuDeviceCreateTextureFromMetal)
+        }
         #[cfg(any(target_os = "macos", target_os = "ios"))]
-        b"wgpuInstanceCreateDeviceFromMetal" => proc_of!(crate::interop::wgpuInstanceCreateDeviceFromMetal),
+        b"wgpuInstanceCreateDeviceFromMetal" => {
+            proc_of!(crate::interop::wgpuInstanceCreateDeviceFromMetal)
+        }
+        #[cfg(all(windows, feature = "dx12"))]
+        b"wgpuDeviceGetDx12AdapterLuid" => proc_of!(crate::interop::wgpuDeviceGetDx12AdapterLuid),
+        #[cfg(all(windows, feature = "dx12"))]
+        b"wgpuDeviceCreateTextureFromDx12SharedHandle" => {
+            proc_of!(crate::interop::wgpuDeviceCreateTextureFromDx12SharedHandle)
+        }
+        #[cfg(all(any(target_os = "linux", target_os = "android"), feature = "vulkan"))]
+        b"wgpuAdapterCreateDeviceWithVulkanDmaBuf" => {
+            proc_of!(crate::interop::wgpuAdapterCreateDeviceWithVulkanDmaBuf)
+        }
+        #[cfg(all(any(target_os = "linux", target_os = "android"), feature = "vulkan"))]
+        b"wgpuDeviceGetVulkanDeviceUuid" => proc_of!(crate::interop::wgpuDeviceGetVulkanDeviceUuid),
+        #[cfg(all(any(target_os = "linux", target_os = "android"), feature = "vulkan"))]
+        b"wgpuDeviceEnumerateVulkanDmaBufFormats" => {
+            proc_of!(crate::interop::wgpuDeviceEnumerateVulkanDmaBufFormats)
+        }
+        #[cfg(all(any(target_os = "linux", target_os = "android"), feature = "vulkan"))]
+        b"wgpuDeviceCreateTextureFromVulkanDmaBuf" => {
+            proc_of!(crate::interop::wgpuDeviceCreateTextureFromVulkanDmaBuf)
+        }
+        #[cfg(all(
+            any(target_os = "linux", target_os = "android", windows),
+            feature = "gles"
+        ))]
+        b"wgpuDeviceCreateTextureFromGlesTexture" => {
+            proc_of!(crate::interop::wgpuDeviceCreateTextureFromGlesTexture)
+        }
         _ => None,
     }
 }
@@ -222,7 +367,9 @@ pub unsafe extern "C" fn wgpuGetProcAddress(proc_name: native::WGPUStringView) -
     }
     let length = if proc_name.length == crate::conv::WGPU_STRLEN {
         // SAFETY: a NUL-terminated name (`WGPU_STRLEN`).
-        unsafe { std::ffi::CStr::from_ptr(proc_name.data) }.to_bytes().len()
+        unsafe { std::ffi::CStr::from_ptr(proc_name.data) }
+            .to_bytes()
+            .len()
     } else {
         proc_name.length
     };

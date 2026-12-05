@@ -45,21 +45,21 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 default = ["wgsl", "spirv", "glsl", "dx12", "metal", "vulkan", "gles"]
 
 ## Enables the DX12 backend on Windows.
-dx12 = ["wgc/dx12"]
+dx12 = ["wgc/dx12", "hal/dx12"]
 
 ## Enables the Metal backend on macOS & iOS.
-metal = ["wgc/metal"]
+metal = ["wgc/metal", "hal/metal"]
 
 ## Enables the GLES backend via [ANGLE](https://github.com/google/angle) on macOS using.
-angle = ["wgc/gles"]
+angle = ["wgc/gles", "hal/gles"]
 
 ## Enables the Vulkan backend on Windows, Linux, and Android.
-vulkan = ["wgc/vulkan"]
+vulkan = ["wgc/vulkan", "hal/vulkan"]
 ## Enables the OpenGL/GLES backend on Windows, Linux, Android.
-gles = ["wgc/gles"]
+gles = ["wgc/gles", "hal/gles"]
 
 ## Enables the Vulkan backend on macOS & iOS.
-vulkan-portability = ["wgc/vulkan"]
+vulkan-portability = ["wgc/vulkan", "hal/vulkan"]
 
 #! **Note:** In the documentation, if you see that an item depends on a backend,
 #! it means that the item is only available when that backend is enabled _and_ the backend
@@ -110,6 +110,10 @@ hal = { workspace = true, features = ["renderdoc"] }
 
 [target.'cfg(windows)'.dependencies]
 hal = { workspace = true, features = ["dx12", "renderdoc"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Direct3D12"] }
+
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+ash = "0.38"
 
 [dependencies.wgt]
 workspace = true
